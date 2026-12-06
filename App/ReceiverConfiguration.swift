@@ -24,6 +24,7 @@ struct ReceiverConfiguration {
     let deviceID: String
     /// Experimental CarLife output to a head unit; needs H.264 at or below 1920×1080.
     var carLifeEnabled = false
+    var carLifeConnectionMode: CarLifeOutput.ConnectionMode = .wireless
     /// Head unit IPv4 for CarLife discovery; nil sweeps the local network.
     var carLifeAddress: String?
     var zeehoAddress: String?
@@ -114,6 +115,22 @@ struct ReceiverConfiguration {
 
     static func wifiIPv4Address() -> String? {
         localIPv4Addresses(interface: "en0").first
+    }
+
+    static func wiredIPv4Address() -> String? {
+        var first: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&first) == 0 else { return nil }
+        defer { freeifaddrs(first) }
+        var current = first
+        while let entry = current {
+            defer { current = entry.pointee.ifa_next }
+            let name = String(cString: entry.pointee.ifa_name)
+            guard name.hasPrefix("en"), name != "en0",
+                  entry.pointee.ifa_addr?.pointee.sa_family == UInt8(AF_INET),
+                  let address = localIPv4Addresses(interface: name).first else { continue }
+            return address
+        }
+        return nil
     }
 
     static func localIPv4Addresses(interface: String? = nil) -> [String] {

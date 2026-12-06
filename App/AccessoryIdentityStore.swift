@@ -39,9 +39,23 @@ enum AccessoryIdentityStore {
         let keyURL = directory.appendingPathComponent("private.x963")
         defer { try? FileManager.default.removeItem(at: keyURL) }
 
-        let chain = try readBounded(chainURL)
-        let leaf = try readBounded(leafURL)
-        var keyData = try readBounded(keyURL)
+        let identity = try importFiles([chainURL, leafURL, keyURL])
+        try? FileManager.default.removeItem(at: chainURL)
+        try? FileManager.default.removeItem(at: leafURL)
+        try? FileManager.default.removeItem(at: directory)
+        return identity
+    }
+
+    /// Validates all selected files before replacing the stored identity.
+    static func importFiles(_ urls: [URL]) throws -> AccessoryIdentity {
+        let expected = Set(["certificate.p7b", "leaf.cer", "private.x963"])
+        guard urls.count == expected.count, Set(urls.map(\.lastPathComponent)) == expected else {
+            throw StoreError.invalidStagingFile("请选择 certificate.p7b、leaf.cer 和 private.x963 三个文件")
+        }
+        let files = Dictionary(uniqueKeysWithValues: urls.map { ($0.lastPathComponent, $0) })
+        let chain = try readBounded(files["certificate.p7b"]!)
+        let leaf = try readBounded(files["leaf.cer"]!)
+        var keyData = try readBounded(files["private.x963"]!)
         defer { keyData.resetBytes(in: 0..<keyData.count) }
 
         _ = try AccessoryIdentity(certificateChain: chain, leafCertificate: leaf, privateKeyX963: keyData)
@@ -50,9 +64,6 @@ enum AccessoryIdentityStore {
             try replaceData(chain, account: chainAccount)
             try replaceData(leaf, account: leafAccount)
             let identity = try load()
-            try? FileManager.default.removeItem(at: chainURL)
-            try? FileManager.default.removeItem(at: leafURL)
-            try? FileManager.default.removeItem(at: directory)
             return identity
         } catch {
             deleteStoredIdentity()

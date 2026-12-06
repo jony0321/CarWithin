@@ -495,7 +495,18 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     /// NS125LA 实车上，关闭音频能力时 iPhone 没有请求视频流。
     private var audioRequiredForInstrument: Bool { outputMode == .sundiroNS125LA || outputMode == .zongshenRT150E || outputMode == .ufr150vvl }
     private let carLifeAddressField = UITextField()
+    private let carLifeConnectionControl = ChoiceMenu(items: CarLifeOutput.ConnectionMode.allCases.map(\.title))
+    private var carLifeHelp: UILabel?
+    private var carLifeConnectionMode: CarLifeOutput.ConnectionMode {
+        CarLifeOutput.ConnectionMode(rawValue: carLifeConnectionControl.selectedSegmentIndex) ?? .wireless
+    }
+    private var carLifeInstructions: String {
+        carLifeConnectionMode == .wired
+            ? CWL("解锁 iPhone，用数据线连接车机的 CarLife USB 口，退出官方 CarLife，并打开车机 CarLife 后启动本机 CarPlay。")
+            : CWL("让车机和 iPhone 连同一个 Wi-Fi。打开车机上的 CarLife，再启动本机 CarPlay。")
+    }
     private let carLifeStatus = StatusLabel()
+    private weak var identityPicker: UIDocumentPickerViewController?
     private func updateCarLifeStatus(_ message: String) {
         carLifeStatus.text = message
         carLifeCardStatus.text = message
@@ -860,8 +871,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         browserCard.addArrangedSubview(browserViewersLabel)
         configureOutputCard(browserCard)
         stack.addArrangedSubview(browserCard)
-        configureConnectionCard(carLifeCard, title: CWL("CarLife 连接"), symbol: "car.rear.fill", color: .systemGreen,
-            instructions: CWL("让车机和 iPhone 连同一个 Wi-Fi。打开车机上的 CarLife，再启动本机 CarPlay。"),
+        carLifeHelp = configureConnectionCard(carLifeCard, title: CWL("CarLife 连接"), symbol: "car.rear.fill", color: .systemGreen,
+            instructions: carLifeInstructions,
             status: carLifeCardStatus)
         let carLifeSettings = UIButton(type: .system)
         carLifeSettings.configuration = .tinted()
@@ -1744,8 +1755,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             config.zxmotoPort = UInt16(zxmotoPortField.text ?? "") ?? 11111
         }
         config.carLifeEnabled = outputMode == .carLife
+        config.carLifeConnectionMode = carLifeConnectionMode
         let carLifeAddress = (carLifeAddressField.text ?? "").trimmingCharacters(in: .whitespaces)
-        config.carLifeAddress = !config.carLifeEnabled || carLifeAddress.isEmpty ? nil : carLifeAddress
+        config.carLifeAddress = !config.carLifeEnabled || carLifeConnectionMode == .wired || carLifeAddress.isEmpty ? nil : carLifeAddress
     }
     @objc private func toggleSettings() { revealSettings() }
     @objc private func driveChanged() {
@@ -2296,6 +2308,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
 
     private var localCarPlayAddress: String? {
+        if outputMode == .carLife, carLifeConnectionMode == .wired {
+            return ReceiverConfiguration.wiredIPv4Address() ?? browserAddress
+        }
         return outputMode.usesInstrumentWiFi ? ReceiverConfiguration.wifiIPv4Address() : browserAddress
     }
 
@@ -2602,6 +2617,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         zxmotoAddressField.isEnabled = value
         zxmotoPortField.isEnabled = value
         carLifeAddressField.isEnabled = value
+        carLifeConnectionControl.isEnabled = value
     }
     @objc private func willResignActive() {
         guard running else { return }
@@ -2971,6 +2987,8 @@ extension ReceiverViewController {
         zxmotoPortField.addTarget(self, action: #selector(saveZXMotoSettings), for: .editingDidEnd)
         updateZxMotoStatus(CWL("等待启动 CarPlay。"))
         carLifeAddressField.text = defaults.string(forKey: "carLifeAddress")
+        carLifeConnectionControl.selectedSegmentIndex = (CarLifeOutput.ConnectionMode(rawValue: defaults.integer(forKey: "carLifeConnectionMode")) ?? .wireless).rawValue
+        carLifeConnectionControl.addTarget(self, action: #selector(carLifeConnectionChanged), for: .valueChanged)
         carLifeAddressField.keyboardType = .decimalPad
         carLifeAddressField.addTarget(self, action: #selector(saveHeadUnitOutput), for: .editingDidEnd)
         updateCarLifeStatus(CWL("等待启动 CarPlay。"))
@@ -3020,6 +3038,14 @@ extension ReceiverViewController {
         UserDefaults.standard.set(ninebot43AddressField.text ?? "", forKey: "ninebot43Address")
         UserDefaults.standard.set(tailingAddressField.text ?? "", forKey: "tailingAddress")
         refreshVideoOutputSummary()
+    }
+
+    @objc private func carLifeConnectionChanged() {
+        guard !running, !waitingForNetwork else { return }
+        UserDefaults.standard.set(carLifeConnectionMode.rawValue, forKey: "carLifeConnectionMode")
+        carLifeHelp?.text = carLifeInstructions
+        updateCarLifeStatus(CWL("等待启动 CarPlay。"))
+        reloadVisibleSettings()
     }
     @objc private func zeehoFrameRateChanged() {
         guard !running else { return }
@@ -3470,6 +3496,9 @@ extension ReceiverViewController {
             return [
                 SettingsSection(CWL("连接与输出"), connection),
                 SettingsSection("CarPlay", [
+                    .page(CWL("配件认证身份"), icon: ("key.fill", .systemBlue), detail: { [unowned self] in
+                        self.identity == nil ? CWL("需要导入") : CWL("已载入")
+                    }) { [unowned self] in self.identitySettingsPage() },
                     .page(CWL("画面"), icon: ("rectangle.on.rectangle", .systemGreen), detail: { [unowned self] in
                         if self.outputMode.isZXMoto { return "800×400 · H.264 · 30 FPS" }
                         if self.outputMode.zeehoProfile.map({ $0 != .zeeho62 }) == true || (self.outputMode.motorcycleProfile != nil && self.outputMode.motorcycleProfile?.transport != .thinkerRide) { return "跟随仪表上报尺寸" }
@@ -3512,6 +3541,30 @@ extension ReceiverViewController {
     }
 
     // MARK: CarPlay 画面
+
+    private func identitySettingsPage() -> SettingsPageController {
+        page(CWL("配件认证身份")) { [unowned self] in
+            let row = SettingsRow.action(CWL("从文件导入身份"), icon: ("square.and.arrow.down", .systemBlue)) { [unowned self] in
+                self.chooseIdentityFiles()
+            }
+            return [
+                SettingsSection(footer: CWL("本机 CarPlay 需要有效的配件证书和匹配私钥。它们不同于安装 IPA 使用的签名证书。"), [
+                    .info(CWL("当前状态"), identity == nil ? CWL("尚未载入身份") : CWL("已载入，证书与私钥自检通过"))
+                ]),
+                SettingsSection(footer: CWL("请在同一次选择中选中 certificate.p7b、leaf.cer、private.x963。验证成功后保存到本机 Keychain，不会上传。替换身份前请停止 CarPlay。"),
+                    running || waitingForNetwork ? [.info(CWL("导入身份"), CWL("请先停止 CarPlay"))] : [row])
+            ]
+        }
+    }
+
+    private func chooseIdentityFiles() {
+        guard !running, !waitingForNetwork else { return }
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
+        picker.allowsMultipleSelection = true
+        picker.delegate = self
+        identityPicker = picker
+        (settingsNavigation?.topViewController ?? self).present(picker, animated: true)
+    }
 
     fileprivate func displayPage() -> SettingsPageController {
         page(CWL("画面")) { [unowned self] in
@@ -4412,10 +4465,14 @@ extension ReceiverViewController {
     }
 
     private func carLifeOutputSections() -> [SettingsSection] {
-        [
-            SettingsSection("CarLife", footer: CWL("车机与 iPhone 连同一个 Wi-Fi，打开车机上的 CarLife 后启动 CarPlay。使用 H.264，最高 1080p、30 FPS。"), [
-                .field(CWL("车机 IP 地址"), carLifeAddressField, placeholder: CWL("留空自动发现"))
-            ]),
+        var rows: [SettingsRow] = [.control(CWL("连接方式"), icon: ("cable.connector", .systemBlue), carLifeConnectionControl)]
+        if carLifeConnectionMode == .wireless {
+            rows.append(.field(CWL("车机 IP 地址"), carLifeAddressField, placeholder: CWL("留空自动发现")))
+        }
+        let footer = carLifeInstructions + CWL("\n使用 H.264，最高 1080p、30 FPS。")
+            + (carLifeConnectionMode == .wired ? CWL("\n本机 CarPlay 的 Wi-Fi 预设仍需配置；有线输出无需与车机连接同一 Wi-Fi。部分车机会限制第三方 App 的 USB 配件协议，需要实车验证。") : "")
+        return [
+            SettingsSection("CarLife", footer: footer, rows),
             SettingsSection(CWL("连接状态"), footer: CWL("CarLife 传输画面和触控，声音走 iPhone 与车机的蓝牙。"), [.note(carLifeStatus)])
         ]
     }
@@ -4680,6 +4737,30 @@ extension ReceiverViewController {
 
 extension ReceiverViewController: UIDocumentPickerDelegate {
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        if controller === identityPicker {
+            identityPicker = nil
+            guard !running, !waitingForNetwork else { return }
+            let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
+            defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
+            do {
+                identity = try AccessoryIdentityStore.importFiles(urls)
+                log(CWL("MFi 身份验证通过并已保存到本机 Keychain"))
+                modeChanged()
+                reloadVisibleSettings()
+            } catch {
+                log(CWL("身份导入失败：{1}", [error.localizedDescription]))
+                let message = error.localizedDescription
+                let showError: () -> Void = { [weak self] in
+                    self?.alert(CWL("无法导入身份"), message)
+                }
+                if controller.presentingViewController != nil {
+                    controller.dismiss(animated: true, completion: showError)
+                } else {
+                    DispatchQueue.main.async(execute: showError)
+                }
+            }
+            return
+        }
         guard let url = urls.first, !running else { return }
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
