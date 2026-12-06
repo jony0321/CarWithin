@@ -30,7 +30,9 @@ bash Tools/check_ios15.sh Debug
 
 ## 验证状态
 
-适配工作在 Windows 上完成。已检查项目配置、修改文件语法及相关 SDK API 的可用版本；**尚未完成 Xcode 编译和 iOS 15 实机验证，没有生成或验证 IPA**。编译检查不能替代私有 CarPlay 接口在旧系统上的实机验证。
+初次适配在 Windows 上完成。随后用户通过 Mac/Xcode 成功编译构建 22，并安装到 iPhone 12 Pro / iOS 15.4.1。补齐 CarWithin 上游公开包中的原有身份资源后，用户确认身份已载入，界面显示“准备就绪”。这只确认安装和身份载入，尚不能据此认定 CarPlay 音视频、后台或车辆投送均已通过实测。
+
+当前新增的有线 CarLife 构建 23 仍待 Xcode 编译与雅阁实车验证，具体边界见 [有线 CarLife 说明](wired-carlife-ios15.md)。
 
 在 iOS 15 的 iPhone/iPad 签名安装后，需要确认：
 
