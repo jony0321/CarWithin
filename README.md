@@ -2,7 +2,7 @@
 
 [English](README.en.md) · **简体中文**
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/tag/v1.0.10)
+[![Platform: iOS 15.0+](https://img.shields.io/badge/iOS-15.0%2B-blue)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/tag/v1.0.10)
 
 CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可以直接在 iPhone 上用导航、音乐等 CarPlay 应用，也可以把画面送到同一局域网的车机浏览器、平板、电脑或另一台手机。浏览器接收支持触控回传。
 
@@ -17,7 +17,7 @@ CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可
 [下载 iOS 1.0.10（构建 22）](https://github.com/xmz28/CarWithin/releases/tag/v1.0.10)
 
 - 在发布页的 Assets 下载 `CarWithin-1.0.10-unsigned.ipa`，用你原来的侧载工具签名并安装。覆盖更新时，请沿用原来的 Bundle ID 和兼容的签名配置。
-- 最低安装要求为 iOS/iPadOS 16.0（arm64）。iOS 16.x 上的本机 CarPlay、声音和后台行为尚未全面实测。CarWithin 使用 iOS 私有接口，系统更新后可能需要重新验证兼容性。
+- 本分支源码的最低部署目标为 iOS/iPadOS 15.0（arm64），需要重新构建、签名安装；上游已发布 IPA 的最低系统要求以其发布说明为准。实时活动与灵动岛需要 iOS 16.2 或更高版本。iOS 15 的 Xcode 编译与实机验证仍待完成，适配说明见 [iOS 15 兼容性](docs/ios15-compatibility.md)。CarWithin 使用 iOS 私有接口，系统更新后可能需要重新验证兼容性。
 
 ### Android
 

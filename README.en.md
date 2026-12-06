@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.md)
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/tag/v1.0.10)
+[![Platform: iOS 15.0+](https://img.shields.io/badge/iOS-15.0%2B-blue)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/tag/v1.0.10)
 
 CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarPlay directly on your iPhone for navigation and music, or send the display to a head unit, tablet, computer, or another phone on the local network. A receiving browser can send touch input back to CarPlay.
 
@@ -17,7 +17,7 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 [Download iOS 1.0.10 (build 22)](https://github.com/xmz28/CarWithin/releases/tag/v1.0.10)
 
 - Under Assets, download `CarWithin-1.0.10-unsigned.ipa`, then sign and install it with your usual sideloading tool. To update an existing installation, reuse the same bundle ID and a compatible signing configuration.
-- Requires iOS/iPadOS 16.0 or later on arm64. On-device CarPlay, audio, and background behavior are not fully tested on iOS 16.x. CarWithin uses private iOS interfaces, so compatibility may need to be rechecked after an OS update.
+- This source branch targets iOS/iPadOS 15.0 or later on arm64 and requires a new signed build; upstream release IPAs retain their published requirements. Live Activities and Dynamic Island require iOS 16.2 or later. Xcode compilation and device validation for iOS 15 are still pending; see [iOS 15 compatibility](docs/ios15-compatibility.md). CarWithin uses private iOS interfaces, so compatibility may need to be rechecked after an OS update.
 
 ### Android
 
