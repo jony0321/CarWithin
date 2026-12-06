@@ -1,0 +1,49 @@
+name: iOS 15 compatibility
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'App/**'
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'ProjectionWidget/**'
+      - 'Package.swift'
+      - 'TDSCarKit.xcodeproj/**'
+      - 'Tools/generate_project.py'
+      - 'Tools/check_ios15.sh'
+      - 'Tools/test_kove450rr.sh'
+      - '.github/workflows/ios15.yml'
+  pull_request:
+    paths:
+      - 'App/**'
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'ProjectionWidget/**'
+      - 'Package.swift'
+      - 'TDSCarKit.xcodeproj/**'
+      - 'Tools/generate_project.py'
+      - 'Tools/check_ios15.sh'
+      - 'Tools/test_kove450rr.sh'
+      - '.github/workflows/ios15.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    strategy:
+      matrix:
+        configuration: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test core and build for iOS 15
+        run: bash Tools/check_ios15.sh "${{ matrix.configuration }}"
+      - name: Upload unsigned Release IPA
+        if: matrix.configuration == 'Release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CarWithin-iOS15-unsigned
+          path: build/ios15-Release/CarWithin-iOS15-Release-unsigned.ipa
+          if-no-files-found: error
