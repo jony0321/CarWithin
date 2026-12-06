@@ -144,6 +144,7 @@ CarPlay 运行中部分连接设置会锁定，停止后再修改。CarPlay 外�
 ## 其他输出方式
 
 - **无线 CarLife。** 适用于兼容无线 CarLife 的车机。让车机与 iPhone 连到同一 Wi-Fi，在 CarWithin 选择 CarLife，再打开车机上的 CarLife，最后启动本机 CarPlay。车机 IP 可手动填写，留空时自动发现。画面与触控走 CarLife，声音可以走车机蓝牙。输出最高为 H.264、1080p、30 FPS。
+- **USB 有线 CarLife（本分支实验功能）。** 在 CarLife 输出设置选择 USB 有线，接入车机提供的配件流、USB 网络或 USBMux 转发通道。构建 23 新增，尚待 Xcode 编译和雅阁实车验证；车机协议限制、使用步骤及验证状态见 [有线 CarLife 说明](docs/wired-carlife-ios15.md)。
 - **AirPlay（实验）。** 在输出方式选择 AirPlay，启动 CarPlay 并等待画面就绪。在主界面连接卡片点 AirPlay 图标，选取同一网络中的视频接收器。AirPlay 画面有缓冲，触控仍在 iPhone 上完成，声音沿用 iPhone 或车机蓝牙。
 
 ### 主要适配车型

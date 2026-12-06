@@ -17,7 +17,9 @@ xcodebuild -project TDSCarKit.xcodeproj -scheme TDSCarKit \
 
 本分支的 iOS 15 适配、编译检查命令与实机验证状态见 [iOS 15 兼容性](docs/ios15-compatibility.md)。在 Mac 上运行 `bash Tools/check_ios15.sh Release` 可执行核心测试、未签名构建及产物最低系统版本检查。
 
-源码不包含配件认证身份、私钥或证书。没有身份仍可编译，但实际本机 CarPlay 连接需要有效身份。可把自己的 `certificate.p7b`、`leaf.cer`、`private.x963` 放到 `App/BundledIdentity/` 后重新生成工程，或通过 `Documents/IdentityImport` 导入 Keychain。安装包沿用先前公开 IPA 已有的认证资源；这些资源不包含在源码附件，也不属于代码许可证的授权范围。内置文件可以从安装包提取，不应视为不可导出的秘密。
+有线 CarLife 实验实现、车机协议配置和身份导入入口见 [iOS 15 有线 CarLife](docs/wired-carlife-ios15.md)。该新增功能仍待 Xcode 编译和雅阁实车验证。
+
+公开源码不包含配件认证身份、私钥或证书。没有身份仍可编译，但实际本机 CarPlay 连接需要有效身份。可把自己的 `certificate.p7b`、`leaf.cer`、`private.x963` 放到 `App/BundledIdentity/` 后重新生成工程，或在 App 的“设置 → CarPlay → 配件认证身份”同时选择这三个文件导入 Keychain。原 `Documents/IdentityImport` 方式仅供使用 `--import-mfi-identity` 启动参数的开发调试。安装包沿用先前公开 IPA 已有的认证资源；这些资源不包含在公开源码附件，也不属于代码许可证的授权范围。内置文件可以从安装包提取，不应视为不可导出的秘密。
 
 English: use the same source revision and bundled resources. Run the commands above for an unsigned arm64 Release build, or configure your own team and bundle identifier for device signing. Accessory credentials and Apple signing material are excluded. The project can compile without credentials, but a working CarPlay session requires a valid accessory identity. Local identity resources can be staged before running the generator; they must not be committed to a public repository.
 
