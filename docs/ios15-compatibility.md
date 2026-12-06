@@ -24,7 +24,9 @@ bash Tools/check_ios15.sh Debug
 
 脚本检查成功后生成 `build/ios15-Release/CarWithin-iOS15-Release-unsigned.ipa`（Debug 命令对应 Debug 路径），需要自行签名并配置配件认证身份。
 
-`.github/workflows/ios15.yml` 提供相同的 macOS 编译检查，并在 Release 构建成功后上传未签名 IPA。将本分支推送到自己的 GitHub 仓库后，在 Actions 中运行 **iOS 15 compatibility**，成功后可下载 `CarWithin-iOS15-unsigned` 附件；当前本地改动尚未触发云端检查。
+`.github/workflows/ios15.yml` 提供相同的 macOS 编译检查，并在 Release 构建成功后上传未签名 IPA。在 Actions 中运行 **iOS 15 compatibility**，成功后可下载 `CarWithin-iOS15-unsigned` 附件。
+
+本次源码与构建流程已提交到 [jony0321/CarWithin](https://github.com/jony0321/CarWithin)，并核对了远端文件内容。2026 年 12 月 6 日，[构建页面](https://github.com/jony0321/CarWithin/actions/workflows/ios15.yml) 显示 **“GitHub Actions is currently disabled for your account.”**，要求联系 [GitHub Support](https://support.github.com/)。这是账号级限制，目前没有构建运行记录或 IPA 产物；需恢复账号的 Actions 权限后才能启动云端编译。
 
 ## 验证状态
 
