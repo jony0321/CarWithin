@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 /// Push-only H.264 session. Never opens 11112 or writes to the control channel.
 final class Kove450RRConnection: @unchecked Sendable {
@@ -40,10 +41,18 @@ final class Kove450RRConnection: @unchecked Sendable {
         }
     }
 
-    private static let clockOrigin = ContinuousClock.now
+    // Like ContinuousClock, this clock advances during device sleep, and is
+    // available on iOS 15. Wall-clock changes must not extend network deadlines.
+    private static let clockOrigin = mach_continuous_time()
+    private static let clockTimebase: mach_timebase_info_data_t = {
+        var info = mach_timebase_info_data_t()
+        mach_timebase_info(&info)
+        return info
+    }()
     static var elapsed: TimeInterval {
-        let parts = clockOrigin.duration(to: .now).components
-        return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
+        let origin = clockOrigin
+        let ticks = mach_continuous_time() &- origin
+        return Double(ticks) * Double(clockTimebase.numer) / Double(clockTimebase.denom) / 1e9
     }
 
     private let condition = NSCondition()

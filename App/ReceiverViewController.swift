@@ -6,9 +6,6 @@ import MediaPlayer
 import SwiftUI
 import Combine
 import AVKit
-#if !targetEnvironment(macCatalyst)
-import VisionKit
-#endif
 import Network
 import NetworkExtension
 import CoreLocation
@@ -1782,9 +1779,14 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         navigationController?.setNavigationBarHidden(true, animated: false)
         setNeedsStatusBarAppearanceUpdate(); setNeedsUpdateOfHomeIndicatorAutoHidden()
         if UIDevice.current.userInterfaceIdiom == .pad {
-            setNeedsUpdateOfSupportedInterfaceOrientations()
-            view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: supportedInterfaceOrientations)) { [weak self] _ in
-                self?.log(CWL("请把 iPad 旋转到所选方向以获得全屏画面"))
+            if #available(iOS 16.0, *) {
+                setNeedsUpdateOfSupportedInterfaceOrientations()
+                navigationController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+                view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: supportedInterfaceOrientations)) { [weak self] _ in
+                    self?.log(CWL("请把 iPad 旋转到所选方向以获得全屏画面"))
+                }
+            } else {
+                UIViewController.attemptRotationToDeviceOrientation()
             }
         }
     }
@@ -1850,7 +1852,12 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             fullscreenContainer = nil
             restoreInlineVideoSurface()
             navigationController?.setNavigationBarHidden(false, animated: false)
-            setNeedsUpdateOfSupportedInterfaceOrientations()
+            if #available(iOS 16.0, *) {
+                setNeedsUpdateOfSupportedInterfaceOrientations()
+                navigationController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            } else {
+                UIViewController.attemptRotationToDeviceOrientation()
+            }
             setNeedsStatusBarAppearanceUpdate()
             setNeedsUpdateOfHomeIndicatorAutoHidden()
             view.layoutIfNeeded()
@@ -3071,7 +3078,7 @@ extension ReceiverViewController {
         guard offersInstrumentQRImport else { return [] }
         var rows: [SettingsRow] = []
         #if !targetEnvironment(macCatalyst)
-        if DataScannerViewController.isSupported {
+        if UIImagePickerController.isSourceTypeAvailable(.camera) {
             rows.append(.action(CWL("扫码仪表二维码（实验）"), icon: ("qrcode.viewfinder", .systemBlue)) { [unowned self] in
                 self.scanInstrumentQR()
             })
@@ -3092,7 +3099,7 @@ extension ReceiverViewController {
             let granted = await AVCaptureDevice.requestAccess(for: .video)
             guard let self, let presenter, self.offersInstrumentQRImport, self.outputMode == output,
                   presenter.viewIfLoaded?.window != nil, presenter.presentedViewController == nil else { return }
-            guard granted, DataScannerViewController.isAvailable else {
+            guard granted else {
                 self.alert(CWL("相机不可用"), CWL("可在系统设置允许 CarWithin 使用相机，或粘贴二维码原文。"))
                 return
             }
@@ -3405,7 +3412,7 @@ extension ReceiverViewController {
         let history = ReleaseHistoryView(installed: installedAppVersion, canDownload: { [weak self] in
             self?.running == false && UIApplication.shared.applicationState == .active
         })
-        let controller = UIHostingController(rootView: NavigationStack {
+        let controller = UIHostingController(rootView: ReleaseNavigation {
             history.toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(CWL("完成")) { [weak self] in self?.updateSheet?.dismiss(animated: true) }
@@ -3423,7 +3430,7 @@ extension ReceiverViewController {
             }, automatic: automatic, close: { [weak self] in
                 self?.updateSheet?.dismiss(animated: true)
             })
-        presentReleaseController(UIHostingController(rootView: NavigationStack { details }), automatic: automatic)
+        presentReleaseController(UIHostingController(rootView: ReleaseNavigation { details }), automatic: automatic)
     }
 
     private func presentReleaseController(_ controller: UIViewController, automatic: Bool) {
@@ -4744,9 +4751,10 @@ extension ReceiverViewController: PHPickerViewControllerDelegate {
 }
 
 #if !targetEnvironment(macCatalyst)
-private final class InstrumentQRScannerViewController: UIViewController, DataScannerViewControllerDelegate {
-    private let scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])],
-                                                    isGuidanceEnabled: true)
+private final class InstrumentQRScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
+    private let session = AVCaptureSession()
+    private let sessionQueue = DispatchQueue(label: "CarWithin.instrument-qr")
+    private lazy var preview = AVCaptureVideoPreviewLayer(session: session)
     private let onRead: (EasyConnInstrumentQR) -> Void
     private let onUnavailable: () -> Void
     private var finished = false
@@ -4763,34 +4771,77 @@ private final class InstrumentQRScannerViewController: UIViewController, DataSca
         super.viewDidLoad()
         title = CWL("扫码仪表二维码（实验）")
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancel))
-        scanner.delegate = self
-        addChild(scanner)
-        view.addSubview(scanner.view)
-        scanner.view.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            scanner.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            scanner.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            scanner.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scanner.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
-        scanner.didMove(toParent: self)
+        view.backgroundColor = .black
+        preview.videoGravity = .resizeAspectFill
+        view.layer.addSublayer(preview)
+        NotificationCenter.default.addObserver(self, selector: #selector(captureFailed),
+            name: AVCaptureSession.runtimeErrorNotification, object: session)
+    }
+
+    deinit { NotificationCenter.default.removeObserver(self) }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        preview.frame = view.bounds
+        if let connection = preview.connection, connection.isVideoOrientationSupported,
+           let orientation = view.window?.windowScene?.interfaceOrientation {
+            switch orientation {
+            case .landscapeLeft: connection.videoOrientation = .landscapeLeft
+            case .landscapeRight: connection.videoOrientation = .landscapeRight
+            case .portraitUpsideDown: connection.videoOrientation = .portraitUpsideDown
+            default: connection.videoOrientation = .portrait
+            }
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         guard !finished else { return }
-        do { try scanner.startScanning() }
-        catch { finish(onUnavailable) }
+        // Session setup and startRunning can block; keep them off the main queue.
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            self.session.beginConfiguration()
+            if self.session.inputs.isEmpty {
+                guard let device = AVCaptureDevice.default(for: .video),
+                      let input = try? AVCaptureDeviceInput(device: device),
+                      self.session.canAddInput(input) else {
+                    self.session.commitConfiguration()
+                    self.captureFailed()
+                    return
+                }
+                self.session.addInput(input)
+                let output = AVCaptureMetadataOutput()
+                guard self.session.canAddOutput(output) else {
+                    self.session.commitConfiguration()
+                    self.captureFailed()
+                    return
+                }
+                self.session.addOutput(output)
+                guard output.availableMetadataObjectTypes.contains(.qr) else {
+                    self.session.commitConfiguration()
+                    self.captureFailed()
+                    return
+                }
+                output.setMetadataObjectsDelegate(self, queue: .main)
+                output.metadataObjectTypes = [.qr]
+            }
+            self.session.commitConfiguration()
+            self.session.startRunning()
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
-        scanner.stopScanning()
+        stopCapture()
         super.viewWillDisappear(animated)
     }
 
-    func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
-        for item in addedItems {
-            guard case .barcode(let barcode) = item, let text = barcode.payloadStringValue,
+    func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject],
+                        from connection: AVCaptureConnection) {
+        guard !finished, viewIfLoaded?.window != nil,
+              navigationController?.isBeingDismissed != true else { return }
+        for item in metadataObjects {
+            guard let barcode = item as? AVMetadataMachineReadableCodeObject,
+                  let text = barcode.stringValue,
                   let qr = EasyConnInstrumentQR(text: text) else { continue }
             let onRead = onRead
             finish { onRead(qr) }
@@ -4798,16 +4849,24 @@ private final class InstrumentQRScannerViewController: UIViewController, DataSca
         }
     }
 
-    func dataScanner(_ dataScanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
-        finish(onUnavailable)
+    @objc private func captureFailed() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.viewIfLoaded?.window != nil else { return }
+            self.finish(self.onUnavailable)
+        }
     }
 
     @objc private func cancel() { finish() }
 
+    private func stopCapture() {
+        let session = session
+        sessionQueue.async { if session.isRunning { session.stopRunning() } }
+    }
+
     private func finish(_ completion: (() -> Void)? = nil) {
         guard !finished else { return }
         finished = true
-        scanner.stopScanning()
+        stopCapture()
         dismiss(animated: true, completion: completion)
     }
 }
