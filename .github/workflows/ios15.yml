@@ -13,6 +13,8 @@ on:
       - 'Tools/generate_project.py'
       - 'Tools/check_ios15.sh'
       - 'Tools/test_kove450rr.sh'
+      - 'Tools/test_carlife_discovery.sh'
+      - 'Tools/CarLifeDiscoverySmoke.swift'
       - '.github/workflows/ios15.yml'
   pull_request:
     paths:
@@ -25,6 +27,8 @@ on:
       - 'Tools/generate_project.py'
       - 'Tools/check_ios15.sh'
       - 'Tools/test_kove450rr.sh'
+      - 'Tools/test_carlife_discovery.sh'
+      - 'Tools/CarLifeDiscoverySmoke.swift'
       - '.github/workflows/ios15.yml'
 
 permissions:
