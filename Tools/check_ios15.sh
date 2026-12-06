@@ -18,6 +18,7 @@ esac
 python3 Tools/generate_project.py
 swift test
 bash Tools/test_kove450rr.sh
+bash Tools/test_carlife_discovery.sh
 derived_data="$project_root/build/ios15-$configuration"
 # Do not override IPHONEOS_DEPLOYMENT_TARGET on the command line: the Live
 # Activity extension intentionally has a higher minimum (16.2) than the app.
